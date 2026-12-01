@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const { pool } = require('../config/db');
 const AppError = require('../utils/AppError');
+const { logActivity, whoIsLoggedIn } = require('../utils/activityLog');
 const { COOKIE_NAME, cookieOptions, signToken } = require('../utils/token');
 
 const SALT_ROUNDS = 12;
@@ -37,6 +38,10 @@ async function register(req, res) {
 
   const user = { id: result.insertId, full_name, email, phone, role: 'user', user_type };
   res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
+  await logActivity(req, {
+    action: 'register', entity: 'user', entityId: user.id,
+    description: `${full_name} created an account (${user_type})`,
+  }, user);
   res.status(201).json({ success: true, user: publicUser(user) });
 }
 
@@ -54,14 +59,28 @@ async function login(req, res) {
 
   // One generic message for every failure, so attackers learn nothing
   if (!user || !passwordOk || !user.is_active) {
+    // The log is for the owner, so it can say more than the screen does
+    await logActivity(req, {
+      action: 'login_failed', entity: 'user', entityId: user?.id ?? null,
+      description: `Failed login attempt for ${email}${user && !user.is_active ? ' (account is deactivated)' : ''}`,
+    }, null);
     throw new AppError('Invalid email or password.', 401);
   }
 
   res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
+  await logActivity(req, {
+    action: 'login', entity: 'user', entityId: user.id, description: `${user.full_name} logged in`,
+  }, user);
   res.json({ success: true, user: publicUser(user) });
 }
 
-function logout(req, res) {
+async function logout(req, res) {
+  const who = await whoIsLoggedIn(req);
+  if (who) {
+    await logActivity(req, {
+      action: 'logout', entity: 'user', entityId: who.id, description: `${who.full_name} logged out`,
+    }, who);
+  }
   const { maxAge, ...options } = cookieOptions();
   res.clearCookie(COOKIE_NAME, options);
   res.json({ success: true, message: 'Logged out.' });

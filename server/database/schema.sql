@@ -127,4 +127,25 @@ CREATE TABLE payments (
   FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
   INDEX idx_pay_status (status),
   INDEX idx_pay_due (due_date)
-) ENGINE=InnoDB;*/
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------
+-- ACTIVITY LOGS: who did what, and when (append-only through the API)
+-- ---------------------------------------------------------
+CREATE TABLE activity_logs (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT UNSIGNED NULL,
+  user_name   VARCHAR(100) NULL,   -- copied at the time, so the log survives if the user is deleted
+  user_role   ENUM('admin','user') NULL,
+  action      VARCHAR(30)  NOT NULL,   -- login, create, update, delete, approve, move_in, ...
+  entity      VARCHAR(30)  NOT NULL,   -- user, room, application, tenant, payment, report
+  entity_id   INT UNSIGNED NULL,
+  description VARCHAR(255) NOT NULL,
+  ip_address  VARCHAR(45)  NULL,
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_log_created (created_at),
+  INDEX idx_log_user (user_id),
+  INDEX idx_log_action (action),
+  INDEX idx_log_entity (entity, entity_id)
+) ENGINE=InnoDB;

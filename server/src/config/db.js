@@ -6,6 +6,7 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+  decimalNumbers: true, // DECIMAL columns come back as numbers, not strings
   dateStrings: true, // return DATE/DATETIME as plain strings, avoids timezone shifts
 });
 

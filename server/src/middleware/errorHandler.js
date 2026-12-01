@@ -23,12 +23,13 @@ function errorHandler(err, req, res, next) {
     message = 'A record with that value already exists.';
   }
   // Bad reference (e.g. room id does not exist)
-  else if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+  else if (err.code === 'ER_NO_REFERENCED_ROW_2' || err.code === 'ER_NO_REFERENCED_ROW') {
     status = 400;
     message = 'Referenced record does not exist.';
   }
   // Cannot delete because other records depend on it
-  else if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+  // (MySQL reports the plain ER_ROW_IS_REFERENCED when the block happens through a cascade)
+  else if (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED') {
     status = 409;
     message = 'This record is in use and cannot be deleted.';
   }

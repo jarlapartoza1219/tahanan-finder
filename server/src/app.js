@@ -39,8 +39,15 @@ app.get('/api/health', async (req, res) => {
   res.json({ success: true, message: 'TahananFinder API is running.' });
 });
 
-// Feature routes will be added here in later steps:
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/rooms', require('./routes/rooms'));
+app.use('/api/applications', require('./routes/applications'));
+app.use('/api/tenants', require('./routes/tenants'));
+app.use('/api/payments', require('./routes/payments'));
+app.use('/api/users', require('./routes/users'));
+app.use('/api/dashboard', require('./routes/dashboard'));
+app.use('/api/reports', require('./routes/reports'));
+app.use('/api/logs', require('./routes/logs'));
 
 // ---- Errors (must come last) ----
 app.use(notFound);

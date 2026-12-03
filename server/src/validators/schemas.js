@@ -83,13 +83,48 @@ const paymentCreateSchema = z.object({
 const paymentUpdateSchema = z.object({
   amount: positiveMoney,
   due_date: dateStr,
-  status: z.enum(['paid', 'unpaid', 'overdue']),
+  status: z.enum(['paid', 'unpaid', 'overdue', 'pending']),
   paid_date: dateStr.optional(),
   method: optionalText(30),
   notes: optionalText(255),
 });
 
 const paySchema = z.object({ paid_date: dateStr.optional(), method: optionalText(30) });
+
+// The tenant says "I paid" and how. GCash needs the reference number so the owner can check it.
+const paymentSubmitSchema = z
+  .object({
+    method: z.enum(['cash', 'gcash'], { message: 'Choose how you paid.' }),
+    reference_no: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9 -]{6,40}$/, 'Enter the reference number from your GCash receipt (6 to 40 letters or numbers).')
+      .optional(),
+  })
+  .refine((d) => d.method !== 'gcash' || d.reference_no, {
+    message: 'Enter the GCash reference number.',
+    path: ['reference_no'],
+  });
+
+const paymentRejectSchema = z.object({ reason: optionalText(255) });
+
+// The owner's payment details. Leave GCash number and name both empty to switch GCash off.
+const paymentSettingsSchema = z
+  .object({
+    gcash_number: z
+      .string()
+      .trim()
+      .refine(
+        (v) => v === '' || /^(09|\+639)\d{9}$/.test(v.replace(/[\s-]/g, '')),
+        'Enter a valid GCash number, like 0917 123 4567.'
+      ),
+    gcash_name: z.string().trim().max(60, 'The name is too long.'),
+    cash_note: z.string().trim().max(255, 'The note is too long.'),
+  })
+  .refine((d) => (d.gcash_number === '') === (d.gcash_name === ''), {
+    message: 'Enter both the GCash number and the account name, or leave both empty.',
+    path: ['gcash_name'],
+  });
 
 const generateSchema = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use the format YYYY-MM.'),
@@ -117,5 +152,6 @@ const userUpdateSchema = z.object({
 module.exports = {
   roomSchema, applicationSchema, statusSchema, tenantUpdateSchema, moveOutSchema,
   paymentCreateSchema, paymentUpdateSchema, paySchema, generateSchema,
+  paymentSubmitSchema, paymentRejectSchema, paymentSettingsSchema,
   userCreateSchema, userUpdateSchema,
 };

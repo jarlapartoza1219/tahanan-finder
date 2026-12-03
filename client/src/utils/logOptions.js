@@ -1,5 +1,5 @@
 // Same lists as the server (server/src/utils/activityLog.js)
-export const LOG_ENTITIES = ['user', 'room', 'application', 'tenant', 'payment', 'report']
+export const LOG_ENTITIES = ['user', 'room', 'application', 'tenant', 'payment', 'report', 'setting']
 export const LOG_ACTIONS = [
   'login', 'login_failed', 'logout', 'register',
   'create', 'update', 'delete',

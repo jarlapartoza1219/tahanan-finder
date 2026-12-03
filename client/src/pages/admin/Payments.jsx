@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { BadgeCheck, CalendarPlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { BadgeCheck, CalendarPlus, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import api from '../../api/client'
 import ConfirmModal from '../../components/ConfirmModal'
 import DataTable from '../../components/DataTable'
@@ -14,7 +14,7 @@ import StatusBadge from '../../components/StatusBadge'
 import { useAsync } from '../../hooks/useAsync'
 import { useFetch } from '../../hooks/useFetch'
 import { useListQuery } from '../../hooks/useListQuery'
-import { formatDate, peso, todayStr } from '../../utils/format'
+import { formatDate, formatDateTime, peso, todayStr } from '../../utils/format'
 
 const METHODS = ['Cash', 'GCash', 'Maya', 'Bank transfer']
 
@@ -127,6 +127,7 @@ function EditModal({ payment, onClose, onSaved }) {
             <select name="status" value={form.status} onChange={onChange} className="input">
               <option value="unpaid">Unpaid</option>
               <option value="overdue">Overdue</option>
+              <option value="pending">Waiting for confirmation</option>
               <option value="paid">Paid</option>
             </select>
           </Field>
@@ -168,6 +169,9 @@ function PayModal({ payment, onClose, onSaved }) {
         <p className="text-sm text-zinc-600">
           <strong>{payment.tenant_name}</strong> · {peso(payment.amount)} · due {formatDate(payment.due_date)}
         </p>
+        <p className="rounded-lg bg-zinc-50 p-3 text-xs text-zinc-500">
+          Use this when you received the money without the tenant reporting it first (for example, cash handed over in person).
+        </p>
         {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <Field label="Paid on" required error={clientError}>
           <input name="paid_date" type="date" value={form.paid_date} onChange={onChange} className="input" />
@@ -176,6 +180,38 @@ function PayModal({ payment, onClose, onSaved }) {
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Mark as paid'}</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+// The tenant said "I paid" and the owner says "I did not receive it"
+function RejectModal({ payment, onClose, onSaved }) {
+  const [reason, setReason] = useState('')
+  const { busy, error, run } = useAsync()
+
+  async function submit(e) {
+    e.preventDefault()
+    if (await run(() => api.post(`/payments/${payment.id}/reject`, { reason: reason.trim() || undefined }))) onSaved()
+  }
+
+  return (
+    <Modal title="I did not receive this payment" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-zinc-600">
+          <strong>{payment.tenant_name}</strong> reported a {payment.method} payment of {peso(payment.amount)}
+          {payment.reference_no ? <> (ref <strong>{payment.reference_no}</strong>)</> : null}. It goes back to unpaid and
+          they can try again.
+        </p>
+        {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        <Field label="Reason (optional)" hint={`The tenant sees this. ${reason.length}/255`}>
+          <textarea rows={3} maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} className="input"
+            placeholder="e.g. The reference number was not found, or the amount was short." />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn btn-outline" onClick={onClose}>Cancel</button>
+          <button className="btn btn-danger" disabled={busy}>{busy ? 'Saving…' : 'Reject payment'}</button>
         </div>
       </form>
     </Modal>
@@ -229,23 +265,46 @@ export default function Payments() {
   const [params] = useSearchParams()
   const list = useListQuery({ status: params.get('status') || '', month: '' })
   const { data, loading, error, reload } = useFetch(`/payments?${list.qs}`)
+  const { data: waiting, reload: reloadWaiting } = useFetch('/payments?status=pending&limit=1')
   const [modal, setModal] = useState(null)
 
   const close = () => setModal(null)
-  const saved = () => { close(); reload() }
+  const saved = () => { close(); reload(); reloadWaiting() }
   const open = (type, payment) => setModal({ type, payment })
+  const waitingCount = waiting?.pagination.total || 0
 
   const columns = [
-    { header: 'Due date', cell: (p) => formatDate(p.due_date) },
+    { header: 'Due date', cell: (p) => <span className="whitespace-nowrap">{formatDate(p.due_date)}</span> },
     { header: 'Tenant', cell: (p) => <><p className="font-medium">{p.tenant_name}</p><p className="text-xs text-zinc-500">{p.room_title}</p></> },
-    { header: 'Amount', cell: (p) => peso(p.amount) },
-    { header: 'Status', cell: (p) => <StatusBadge status={p.status} /> },
-    { header: 'Paid on', cell: (p) => p.paid_date ? <>{formatDate(p.paid_date)}{p.method && <p className="text-xs text-zinc-500">{p.method}</p>}</> : '—' },
+    { header: 'Amount', cell: (p) => <span className="whitespace-nowrap">{peso(p.amount)}</span> },
+    {
+      header: 'Status',
+      cell: (p) => (
+        <>
+          <StatusBadge status={p.status} />
+          {p.reject_reason && p.status !== 'paid' && <p className="mt-1 max-w-48 text-xs text-amber-700">Rejected: {p.reject_reason}</p>}
+        </>
+      ),
+    },
+    {
+      header: 'Payment',
+      cell: (p) => p.status === 'pending' ? (
+        <>
+          <p className="font-medium">{p.method}</p>
+          <p className="text-xs text-zinc-500">{p.reference_no ? `Ref ${p.reference_no}` : 'Paid in cash'}</p>
+          <p className="text-xs text-zinc-500">Sent {formatDateTime(p.submitted_at)}</p>
+        </>
+      ) : p.paid_date ? (
+        <>{formatDate(p.paid_date)}{p.method && <p className="text-xs text-zinc-500">{p.method}{p.reference_no ? ` · Ref ${p.reference_no}` : ''}</p>}</>
+      ) : '—',
+    },
     {
       header: 'Actions', className: 'text-right',
       cell: (p) => (
         <div className="flex justify-end">
-          {p.status !== 'paid' && <IconButton icon={BadgeCheck} label="Mark as paid" onClick={() => open('pay', p)} />}
+          {p.status === 'pending' && <IconButton icon={Check} label="Confirm: I received it" onClick={() => open('confirm', p)} />}
+          {p.status === 'pending' && <IconButton icon={X} label="Reject: I did not receive it" danger onClick={() => open('reject', p)} />}
+          {(p.status === 'unpaid' || p.status === 'overdue') && <IconButton icon={BadgeCheck} label="Mark as paid" onClick={() => open('pay', p)} />}
           <IconButton icon={Pencil} label="Edit payment" onClick={() => open('edit', p)} />
           <IconButton icon={Trash2} label="Delete payment" danger onClick={() => open('delete', p)} />
         </div>
@@ -260,10 +319,20 @@ export default function Payments() {
         <button className="btn btn-primary" onClick={() => setModal({ type: 'add' })}><Plus className="h-4 w-4" /> Add payment</button>
       </PageHeader>
 
+      {waitingCount > 0 && list.draft.status !== 'pending' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300 bg-sky-50 p-4">
+          <p className="text-sm text-sky-900">
+            <strong>{waitingCount} payment{waitingCount === 1 ? '' : 's'}</strong> waiting for your confirmation.
+          </p>
+          <button className="btn btn-outline" onClick={() => list.set('status', 'pending')}>Review them</button>
+        </div>
+      )}
+
       <FilterBar onSubmit={list.submit} onReset={list.reset}>
         <Field label="Status">
           <select name="status" value={list.draft.status} onChange={list.onInstant} className="input">
             <option value="">All</option>
+            <option value="pending">Waiting for confirmation</option>
             <option value="unpaid">Unpaid</option>
             <option value="overdue">Overdue</option>
             <option value="paid">Paid</option>
@@ -287,6 +356,18 @@ export default function Payments() {
       {modal?.type === 'generate' && <GenerateModal onClose={close} onSaved={saved} />}
       {modal?.type === 'edit' && <EditModal payment={modal.payment} onClose={close} onSaved={saved} />}
       {modal?.type === 'pay' && <PayModal payment={modal.payment} onClose={close} onSaved={saved} />}
+      {modal?.type === 'reject' && <RejectModal payment={modal.payment} onClose={close} onSaved={saved} />}
+      {modal?.type === 'confirm' && (
+        <ConfirmModal title="Confirm this payment?" confirmText="Yes, I received it" onClose={close} onDone={saved}
+          onConfirm={() => api.post(`/payments/${modal.payment.id}/confirm`)}>
+          <p>
+            <strong>{modal.payment.tenant_name}</strong> says they paid <strong>{peso(modal.payment.amount)}</strong> by{' '}
+            <strong>{modal.payment.method}</strong>
+            {modal.payment.reference_no ? <> (ref <strong>{modal.payment.reference_no}</strong>)</> : null}. Only confirm it
+            after you have checked that the money arrived. It will be marked as paid.
+          </p>
+        </ConfirmModal>
+      )}
       {modal?.type === 'delete' && (
         <ConfirmModal title="Delete payment?" confirmText="Delete" danger onClose={close} onDone={saved}
           onConfirm={() => api.delete(`/payments/${modal.payment.id}`)}>

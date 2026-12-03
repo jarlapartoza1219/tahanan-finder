@@ -187,14 +187,30 @@ async function main() {
         const due = monthsFrom(t.moveIn, k);
         let status = 'paid';
         if (t.plan === 'behind' && k > 3) status = due < today ? 'overdue' : 'unpaid';
+        // Elena's latest rent: she says she paid by GCash and is waiting for the owner to confirm
+        const awaiting = t.plan === 'behind' && k === months;
+        if (awaiting) status = 'pending';
+        // Her older overdue rent was rejected once, so the tenant page shows a reason
+        const rejected = t.plan === 'behind' && k === 4;
         const paidOn = status === 'paid' ? (due <= today ? due : today) : null;
         await conn.query(
-          `INSERT INTO payments (tenant_id, amount, due_date, paid_date, status, method, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO payments (tenant_id, amount, due_date, paid_date, status, method, reference_no, submitted_at, reject_reason, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [tenantId, t.rent, ymd(due), paidOn ? ymd(paidOn) : null, status,
-           status === 'paid' ? (k % 2 ? 'GCash' : 'Cash') : null,
+           status === 'paid' ? (k % 2 ? 'GCash' : 'Cash') : awaiting ? 'GCash' : null,
+           awaiting ? '4012345678901' : null,
+           awaiting ? at(addDays(today, -1), 15) : null,
+           rejected ? 'We could not find that GCash reference number. Please check it and try again.' : null,
            k === 0 ? 'First month rent' : null]
         );
+        if (awaiting) {
+          addLog(at(addDays(today, -1), 15), app.user, 'submit', 'payment', null,
+            `${nameOf(app.user)} reported a GCash payment of \u20b1${t.rent.toLocaleString('en-PH')} (due ${ymd(due)}), ref 4012345678901. Waiting for confirmation`);
+        }
+        if (rejected) {
+          addLog(at(addDays(today, -3), 11), 'admin', 'decline', 'payment', null,
+            `Did not confirm the GCash payment of \u20b1${t.rent.toLocaleString('en-PH')} from ${nameOf(app.user)}. Reason: We could not find that GCash reference number. Please check it and try again.`);
+        }
         if (status === 'paid') {
           addLog(at(paidOn, 10), 'admin', 'mark_paid', 'payment', null,
             `Marked the ₱${t.rent.toLocaleString('en-PH')} rent of ${nameOf(app.user)} (due ${ymd(due)}) as paid via ${k % 2 ? 'GCash' : 'Cash'}`);
@@ -205,6 +221,13 @@ async function main() {
     addLog(at(addDays(today, -1), 17), 'admin', 'login', 'user', adminId, `${nameOf('admin')} logged in`);
     addLog(at(addDays(today, -1), 18), null, 'login_failed', 'user', null, 'Failed login attempt for admin@tahanan.tset');
     addLog(at(today, 8), 'admin', 'login', 'user', adminId, `${nameOf('admin')} logged in`);
+
+    // Demo GCash details (only filled in if the owner has not entered real ones yet)
+    for (const [name, value] of [['gcash_number', '0917 123 4567'], ['gcash_name', 'Rosario Reyes'],
+      ['cash_note', 'Hand the exact amount to the owner at the boarding house office.']]) {
+      await conn.query('INSERT IGNORE INTO settings (name, value) VALUES (?, ?)', [name, '']);
+      await conn.query("UPDATE settings SET value = ? WHERE name = ? AND value = ''", [value, name]);
+    }
 
     logs.sort((x, y) => (x.when < y.when ? -1 : x.when > y.when ? 1 : 0)); // oldest first, so ids follow time
     for (const l of logs) {
@@ -244,8 +267,8 @@ async function main() {
 main()
   .catch((err) => {
     console.error('Seed failed:', err.message);
-    if (err.code === 'ER_NO_SUCH_TABLE') {
-      console.error('The activity log table is missing. Run server/database/migration-activity-logs.sql in MySQL Workbench first.');
+    if (err.code === 'ER_NO_SUCH_TABLE' || err.code === 'ER_BAD_FIELD_ERROR' || err.code === 'WARN_DATA_TRUNCATED') {
+      console.error('The database is missing a recent update. In MySQL Workbench, run server/database/migration-activity-logs.sql and then server/database/migration-payments.sql, and try again.');
     }
     process.exitCode = 1;
   })

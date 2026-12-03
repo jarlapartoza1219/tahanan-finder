@@ -4,7 +4,7 @@ const env = require('../config/env');
 const { COOKIE_NAME } = require('./token');
 
 // The vocabulary of the log. The admin filters and the report use these lists.
-const ENTITIES = ['user', 'room', 'application', 'tenant', 'payment', 'report'];
+const ENTITIES = ['user', 'room', 'application', 'tenant', 'payment', 'report', 'setting'];
 const ACTIONS = [
   'login', 'login_failed', 'logout', 'register',
   'create', 'update', 'delete',

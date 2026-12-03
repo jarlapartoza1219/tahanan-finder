@@ -65,16 +65,16 @@ const REPORTS = {
   payments: {
     group: 'list', title: 'Payments', overdue: true,
     select: `p.id, u.full_name AS tenant, r.title AS room, p.amount, p.due_date, p.paid_date,
-             p.status, p.method, p.notes`,
+             p.status, p.method, p.reference_no, p.notes`,
     from: `FROM payments p JOIN tenants t ON t.id = p.tenant_id
            JOIN users u ON u.id = t.user_id JOIN rooms r ON r.id = t.room_id`,
-    statusCol: 'p.status', statuses: ['paid', 'unpaid', 'overdue'],
+    statusCol: 'p.status', statuses: ['paid', 'unpaid', 'overdue', 'pending'],
     dateCol: 'p.due_date', order: 'p.due_date DESC, p.id DESC',
     columns: [
       { key: 'id', label: 'ID' }, { key: 'tenant', label: 'Tenant' }, { key: 'room', label: 'Room' },
       { key: 'amount', label: 'Amount' }, { key: 'due_date', label: 'Due Date' },
       { key: 'paid_date', label: 'Paid Date' }, { key: 'status', label: 'Status' },
-      { key: 'method', label: 'Method' }, { key: 'notes', label: 'Notes' },
+      { key: 'method', label: 'Method' }, { key: 'reference_no', label: 'Reference No.' }, { key: 'notes', label: 'Notes' },
     ],
   },
   activity: {
@@ -100,13 +100,14 @@ const REPORTS = {
              SUM(CASE WHEN p.status = 'paid' THEN p.amount ELSE 0 END) AS collected,
              SUM(CASE WHEN p.status = 'unpaid' THEN p.amount ELSE 0 END) AS unpaid,
              SUM(CASE WHEN p.status = 'overdue' THEN p.amount ELSE 0 END) AS overdue,
+             SUM(CASE WHEN p.status = 'pending' THEN p.amount ELSE 0 END) AS awaiting,
              ROUND(100 * SUM(CASE WHEN p.status = 'paid' THEN p.amount ELSE 0 END) / SUM(p.amount), 1) AS collection_rate`,
     from: 'FROM payments p',
     dateCol: 'p.due_date', groupBy: "DATE_FORMAT(p.due_date, '%Y-%m')", order: 'month DESC',
     columns: [
       { key: 'month', label: 'Month' }, { key: 'records', label: 'Rent Records' }, { key: 'paid_records', label: 'Paid Records' },
       { key: 'collected', label: 'Collected' }, { key: 'unpaid', label: 'Unpaid' }, { key: 'overdue', label: 'Overdue' },
-      { key: 'collection_rate', label: 'Collection Rate (%)' },
+      { key: 'awaiting', label: 'Awaiting Confirmation' }, { key: 'collection_rate', label: 'Collection Rate (%)' },
     ],
   },
   occupancy: {

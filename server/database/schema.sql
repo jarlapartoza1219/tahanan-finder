@@ -119,8 +119,11 @@ CREATE TABLE payments (
   amount     DECIMAL(10,2) NOT NULL CHECK (amount > 0),
   due_date   DATE NOT NULL,
   paid_date  DATE NULL,
-  status     ENUM('paid','unpaid','overdue') NOT NULL DEFAULT 'unpaid',
+  status     ENUM('paid','unpaid','overdue','pending') NOT NULL DEFAULT 'unpaid',  -- pending = waiting for the owner to confirm
   method     VARCHAR(30) NULL,            -- cash, GCash, bank transfer...
+  reference_no  VARCHAR(40)  NULL,        -- e.g. the GCash reference number
+  submitted_at  DATETIME     NULL,        -- when the tenant said they paid
+  reject_reason VARCHAR(255) NULL,        -- why the owner did not confirm it
   notes      VARCHAR(255) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -149,3 +152,14 @@ CREATE TABLE activity_logs (
   INDEX idx_log_action (action),
   INDEX idx_log_entity (entity, entity_id)
 ) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------
+-- SETTINGS: the owner's GCash number and account name, etc.
+-- ---------------------------------------------------------
+CREATE TABLE settings (
+  name       VARCHAR(50)  PRIMARY KEY,
+  value      VARCHAR(255) NOT NULL DEFAULT '',
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+INSERT INTO settings (name, value) VALUES ('gcash_number', ''), ('gcash_name', ''), ('cash_note', '');

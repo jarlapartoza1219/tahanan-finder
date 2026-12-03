@@ -14,6 +14,7 @@ const COLORS = {
   paid: 'bg-emerald-100 text-emerald-700',
   unpaid: 'bg-amber-100 text-amber-700',
   overdue: 'bg-red-100 text-red-700',
+  pending: 'bg-sky-100 text-sky-700',
   // tenants and users
   active: 'bg-emerald-100 text-emerald-700',
   moved_out: 'bg-zinc-200 text-zinc-700',

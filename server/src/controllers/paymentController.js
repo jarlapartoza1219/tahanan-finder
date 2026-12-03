@@ -2,9 +2,12 @@ const { pool } = require('../config/db');
 const AppError = require('../utils/AppError');
 const { markOverdue } = require('../utils/payments');
 const { logActivity } = require('../utils/activityLog');
+const { readPaymentSettings } = require('./settingsController');
 const { peso } = require('../utils/money');
 const { today } = require('../utils/dates');
 const { parseId, oneOf, paging, pageInfo } = require('../utils/query');
+
+const METHODS = { cash: 'Cash', gcash: 'GCash' };
 
 const SELECT_PAYMENT = `
   SELECT p.*, t.user_id, u.full_name AS tenant_name, r.title AS room_title
@@ -26,7 +29,7 @@ async function listPayments(req, res) {
   const where = [];
   const params = [];
 
-  const status = oneOf(req.query.status, ['paid', 'unpaid', 'overdue']);
+  const status = oneOf(req.query.status, ['paid', 'unpaid', 'overdue', 'pending']);
   if (status) { where.push('p.status = ?'); params.push(status); }
   if (/^\d+$/.test(req.query.tenant_id || '')) { where.push('p.tenant_id = ?'); params.push(Number(req.query.tenant_id)); }
   if (/^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month || '')) {
@@ -73,10 +76,14 @@ async function updatePayment(req, res) {
   const before = await findPayment(id);
   const { amount, due_date, status, paid_date, method, notes } = req.body;
 
+  // A payment that is back to unpaid/overdue has nothing left to confirm
+  const clearReference = status === 'unpaid' || status === 'overdue';
   await pool.query(
-    `UPDATE payments SET amount=?, due_date=?, status=?, paid_date=?, method=?, notes=? WHERE id=?`,
+    `UPDATE payments SET amount=?, due_date=?, status=?, paid_date=?, method=?, notes=?,
+       reference_no = IF(?, NULL, reference_no), submitted_at = IF(?, NULL, submitted_at), reject_reason = NULL
+     WHERE id=?`,
     [amount, due_date, status, status === 'paid' ? paid_date || today() : null,
-     method || null, notes || null, id]
+     method || null, notes || null, clearReference, clearReference, id]
   );
 
   const changes = [];
@@ -97,7 +104,7 @@ async function markPaid(req, res) {
   if (payment.status === 'paid') throw new AppError('This payment is already paid.', 409);
 
   await pool.query(
-    "UPDATE payments SET status = 'paid', paid_date = ?, method = COALESCE(?, method) WHERE id = ?",
+    "UPDATE payments SET status = 'paid', paid_date = ?, method = COALESCE(?, method), reject_reason = NULL WHERE id = ?",
     [req.body.paid_date || today(), req.body.method || null, id]
   );
   const paid = await findPayment(id);
@@ -149,6 +156,126 @@ async function generateMonthly(req, res) {
   res.status(201).json({ success: true, message: `${created} payment record(s) created.`, created });
 }
 
+
+// ---------------------------------------------------------------------------
+// Tenant pays, owner confirms
+//   unpaid/overdue --(tenant: I paid, with a method)--> pending
+//   pending --(owner confirms)--> paid
+//   pending --(owner rejects)--> unpaid (with a reason the tenant can read)
+//   pending --(tenant cancels)--> unpaid
+// ---------------------------------------------------------------------------
+
+// TENANT: "I have paid", by cash or GCash
+async function submitPayment(req, res) {
+  const id = parseId(req.params.id);
+  const payment = await findPayment(id);
+  // Other people's payments look like they do not exist
+  if (payment.user_id !== req.user.id) throw new AppError('Payment not found.', 404);
+  if (payment.status === 'paid') throw new AppError('This payment is already paid.', 409);
+  if (payment.status === 'pending') {
+    throw new AppError('This payment is already waiting for the owner to confirm it.', 409);
+  }
+
+  const { method, reference_no } = req.body;
+  const reference = method === 'gcash' ? reference_no : null;
+
+  if (method === 'gcash') {
+    const settings = await readPaymentSettings();
+    if (!settings.gcash_number) {
+      throw new AppError('GCash payments are not available right now. Please pay in cash or ask the owner.', 409);
+    }
+    // The same GCash receipt cannot pay for two different rents
+    const [[reused]] = await pool.query(
+      "SELECT id FROM payments WHERE reference_no = ? AND id <> ? AND status IN ('pending', 'paid')",
+      [reference, id]
+    );
+    if (reused) throw new AppError('That reference number was already used for another payment.', 409);
+  }
+
+  // The status check inside the UPDATE stops two quick clicks from both going through
+  const [result] = await pool.query(
+    `UPDATE payments
+     SET status = 'pending', method = ?, reference_no = ?, submitted_at = NOW(), reject_reason = NULL
+     WHERE id = ? AND status IN ('unpaid', 'overdue')`,
+    [METHODS[method], reference, id]
+  );
+  if (!result.affectedRows) {
+    throw new AppError('This payment was just updated. Please refresh the page and try again.', 409);
+  }
+
+  const updated = await findPayment(id);
+  await logActivity(req, {
+    action: 'submit', entity: 'payment', entityId: id,
+    description: `${req.user.full_name} reported a ${METHODS[method]} payment of ${peso(updated.amount)} (due ${updated.due_date})${reference ? `, ref ${reference}` : ''}. Waiting for confirmation`,
+  });
+  res.json({ success: true, data: updated });
+}
+
+// TENANT: take back a payment report (for example, a wrong reference number)
+async function cancelPayment(req, res) {
+  const id = parseId(req.params.id);
+  const payment = await findPayment(id);
+  if (payment.user_id !== req.user.id) throw new AppError('Payment not found.', 404);
+  if (payment.status !== 'pending') throw new AppError('Only a payment that is waiting for confirmation can be cancelled.', 409);
+
+  const [result] = await pool.query(
+    `UPDATE payments SET status = 'unpaid', method = NULL, reference_no = NULL, submitted_at = NULL
+     WHERE id = ? AND status = 'pending'`, [id]
+  );
+  if (!result.affectedRows) throw new AppError('This payment was just updated. Please refresh the page.', 409);
+
+  await logActivity(req, {
+    action: 'update', entity: 'payment', entityId: id,
+    description: `${req.user.full_name} cancelled the payment report of ${peso(payment.amount)} (due ${payment.due_date})`,
+  });
+  res.json({ success: true, data: await findPayment(id) });
+}
+
+// ADMIN: the money arrived
+async function confirmPayment(req, res) {
+  const id = parseId(req.params.id);
+  const payment = await findPayment(id);
+  if (payment.status !== 'pending') {
+    throw new AppError('Only a payment that is waiting for confirmation can be confirmed.', 409);
+  }
+
+  const [result] = await pool.query(
+    "UPDATE payments SET status = 'paid', paid_date = ?, reject_reason = NULL WHERE id = ? AND status = 'pending'",
+    [today(), id]
+  );
+  if (!result.affectedRows) throw new AppError('This payment was just updated. Please refresh the page.', 409);
+
+  await logActivity(req, {
+    action: 'mark_paid', entity: 'payment', entityId: id,
+    description: `Confirmed the ${payment.method || ''} payment of ${peso(payment.amount)} from ${payment.tenant_name} (due ${payment.due_date})${payment.reference_no ? `, ref ${payment.reference_no}` : ''}`.replace('  ', ' '),
+  });
+  res.json({ success: true, data: await findPayment(id) });
+}
+
+// ADMIN: the money did not arrive. The tenant sees the reason and can try again.
+async function rejectPayment(req, res) {
+  const id = parseId(req.params.id);
+  const payment = await findPayment(id);
+  if (payment.status !== 'pending') {
+    throw new AppError('Only a payment that is waiting for confirmation can be rejected.', 409);
+  }
+  const reason = req.body.reason || 'The owner could not confirm this payment.';
+
+  const [result] = await pool.query(
+    `UPDATE payments
+     SET status = 'unpaid', method = NULL, reference_no = NULL, submitted_at = NULL, reject_reason = ?
+     WHERE id = ? AND status = 'pending'`, [reason, id]
+  );
+  if (!result.affectedRows) throw new AppError('This payment was just updated. Please refresh the page.', 409);
+
+  await logActivity(req, {
+    action: 'decline', entity: 'payment', entityId: id,
+    description: `Did not confirm the ${payment.method || ''} payment of ${peso(payment.amount)} from ${payment.tenant_name}. Reason: ${reason}`.replace('  ', ' '),
+  });
+  res.json({ success: true, data: await findPayment(id) });
+}
+
 module.exports = {
   listPayments, listMine, createPayment, updatePayment, markPaid, deletePayment, generateMonthly,
+  submitPayment, cancelPayment, confirmPayment, rejectPayment,
 };

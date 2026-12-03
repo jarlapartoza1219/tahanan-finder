@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { ClipboardList, DoorOpen, FileSpreadsheet, History, LayoutDashboard, UserCog, Users, Wallet } from 'lucide-react'
+import { ClipboardList, DoorOpen, FileSpreadsheet, History, LayoutDashboard, Settings, UserCog, Users, Wallet } from 'lucide-react'
 
 const LINKS = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -10,6 +10,7 @@ const LINKS = [
   { to: '/admin/users', label: 'Users', icon: UserCog },
   { to: '/admin/reports', label: 'Reports', icon: FileSpreadsheet },
   { to: '/admin/activity', label: 'Activity log', icon: History },
+  { to: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 
 export default function AdminLayout() {

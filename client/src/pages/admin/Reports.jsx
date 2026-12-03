@@ -25,8 +25,8 @@ const REPORTS = {
     cols: ['id', 'tenant', 'email', 'room', 'move_in_date', 'move_out_date', 'deposit_amount', 'monthly_rent', 'status'],
   },
   payments: {
-    group: 'list', title: 'Payments', statuses: ['paid', 'unpaid', 'overdue'], dateLabel: 'Due date',
-    cols: ['id', 'tenant', 'room', 'amount', 'due_date', 'paid_date', 'status', 'method'],
+    group: 'list', title: 'Payments', statuses: ['paid', 'unpaid', 'overdue', 'pending'], dateLabel: 'Due date',
+    cols: ['id', 'tenant', 'room', 'amount', 'due_date', 'paid_date', 'status', 'method', 'reference_no'],
   },
   activity: {
     group: 'list', title: 'Activity log', statuses: [], filterLabel: 'Action', dateLabel: 'Date',
@@ -36,7 +36,7 @@ const REPORTS = {
   revenue: {
     group: 'summary', title: 'Revenue by month', dateLabel: 'Due date',
     note: 'Rent grouped by the month it was due: how much was collected, what is still owed, and the collection rate.',
-    cols: ['month', 'records', 'paid_records', 'collected', 'unpaid', 'overdue', 'collection_rate'],
+    cols: ['month', 'records', 'paid_records', 'collected', 'unpaid', 'overdue', 'awaiting', 'collection_rate'],
   },
   occupancy: {
     group: 'summary', title: 'Occupancy by room type',
@@ -70,9 +70,10 @@ const HEADERS = {
   occupancy_rate: 'Occupancy rate', avg_price_per_person: 'Avg price per person',
   monthly_income: 'Monthly income', unpaid_records: 'Unpaid records', oldest_due_date: 'Oldest due date',
   days_overdue: 'Days overdue', move_in_rate: 'Move-in rate', pending: 'Pending', moved_in: 'Moved in',
-  records: 'Rent records', room_type: 'Room type',
+  records: 'Rent records', room_type: 'Room type', reference_no: 'Reference no.',
+  awaiting: 'Awaiting confirmation',
 }
-const MONEY = new Set(['price', 'amount', 'deposit_amount', 'monthly_rent', 'collected', 'unpaid', 'overdue',
+const MONEY = new Set(['price', 'amount', 'deposit_amount', 'monthly_rent', 'collected', 'unpaid', 'overdue', 'awaiting',
   'balance', 'monthly_income', 'outstanding', 'avg_price_per_person'])
 const PERCENT = new Set(['collection_rate', 'occupancy_rate', 'move_in_rate'])
 const DATES = new Set(['desired_move_in_date', 'move_in_date', 'move_out_date', 'due_date', 'paid_date', 'oldest_due_date'])

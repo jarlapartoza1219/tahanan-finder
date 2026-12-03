@@ -18,6 +18,7 @@ import AdminPayments from './pages/admin/Payments'
 import AdminUsers from './pages/admin/Users'
 import AdminReports from './pages/admin/Reports'
 import AdminActivity from './pages/admin/ActivityLog'
+import AdminSettings from './pages/admin/Settings'
 import ApplyForm from './pages/user/ApplyForm'
 import MyApplications from './pages/user/MyApplications'
 import ApplicationDetails from './pages/user/ApplicationDetails'
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="users" element={<AdminUsers />} />
             <Route path="reports" element={<AdminReports />} />
             <Route path="activity" element={<AdminActivity />} />
+            <Route path="settings" element={<AdminSettings />} />
           </Route>
         </Route>
 

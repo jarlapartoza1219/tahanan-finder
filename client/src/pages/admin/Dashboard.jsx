@@ -40,25 +40,30 @@ export default function Dashboard() {
 
   const { rooms, beds, applications, tenants, payments, recent_applications: recent, recent_activity: activity } = data.data
   const pct = (n) => (beds.total ? `${(n / beds.total) * 100}%` : '0%')
+  const usable = beds.total - beds.maintenance
+  const occupancyRate = usable ? Math.round((beds.occupied / usable) * 100) : 0
 
   return (
     <>
       <h1 className="text-2xl font-bold">Dashboard</h1>
 
       {/* 1. Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Available beds" value={beds.available}
           sub={`of ${beds.total - beds.maintenance} usable beds · ${rooms.vacant} rooms with space`}
           to="/admin/rooms?status=vacant" tone="brand" />
         <StatCard label="Pending applications" value={applications.pending} sub="waiting for your review"
           to="/admin/applications?status=submitted" tone="sky" />
+        <StatCard label="Waiting for confirmation" value={payments.pending_count}
+          sub={payments.pending_count ? `${peso(payments.pending_amount)} reported by tenants` : 'no payments to confirm'}
+          to="/admin/payments?status=pending" tone="sky" alert={payments.pending_count > 0} />
         <StatCard label="Unpaid rent" value={peso(payments.unpaid_amount)}
           sub={`${payments.unpaid_count} unpaid record${payments.unpaid_count === 1 ? '' : 's'} (includes overdue)`}
           to="/admin/payments" tone="amber" />
         <StatCard label="Overdue payments" value={payments.overdue_count} sub="past their due date"
           to="/admin/payments?status=overdue" tone={payments.overdue_count ? 'red' : 'neutral'}
           alert={payments.overdue_count > 0} />
-        <StatCard label="Active tenants" value={tenants.active} sub="currently renting"
+        <StatCard label="Active tenants" value={tenants.active} sub={`${occupancyRate}% of usable beds are taken`}
           to="/admin/tenants?status=active" />
         <StatCard label="Collected this month" value={peso(payments.collected_this_month)}
           sub="rent marked as paid" to="/admin/payments?status=paid" tone="brand" />

@@ -165,8 +165,11 @@ function RoomImagesModal({ room, onClose, onChanged }) {
 
 export default function Rooms() {
   const [params] = useSearchParams()
-  const list = useListQuery({ q: '', capacity: params.get('capacity') || '', status: params.get('status') || '' })
+  const list = useListQuery({
+    q: '', location: params.get('location') || '', capacity: params.get('capacity') || '', status: params.get('status') || '',
+  })
   const { data, loading, error, reload } = useFetch(`/rooms?${list.qs}`)
+  const { data: locations } = useFetch('/rooms/locations')
   const [modal, setModal] = useState(null) // { type: 'form' | 'images' | 'delete', room? }
 
   const close = () => setModal(null)
@@ -205,6 +208,12 @@ export default function Rooms() {
       <FilterBar onSubmit={list.submit} onReset={list.reset}>
         <Field label="Search" className="min-w-48 flex-1">
           <input name="q" value={list.draft.q} onChange={list.onDraft} placeholder="Room name or location" className="input" />
+        </Field>
+        <Field label="Location">
+          <select name="location" value={list.draft.location} onChange={list.onInstant} className="input">
+            <option value="">All locations</option>
+            {locations?.data.map((l) => <option key={l}>{l}</option>)}
+          </select>
         </Field>
         <Field label="Room type">
           <select name="capacity" value={list.draft.capacity} onChange={list.onInstant} className="input">

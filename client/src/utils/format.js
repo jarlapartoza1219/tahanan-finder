@@ -28,7 +28,8 @@ export function todayStr() {
 export const label = (s) => (s ? s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()) : '')
 
 // For rooms, "vacant" means "has a free bed" and "occupied" means "every bed is taken"
-export const statusLabel = (s) => ({ vacant: 'Available', occupied: 'Full' })[s] ?? label(s)
+export const statusLabel = (s) =>
+  ({ vacant: 'Available', occupied: 'Full', pending: 'Waiting for confirmation' })[s] ?? label(s)
 
 // ---- Room types: how many people share a room (the price is per person) ----
 export const ROOM_TYPES = [1, 2, 4, 6, 8]

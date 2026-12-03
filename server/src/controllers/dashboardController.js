@@ -33,6 +33,8 @@ async function summary(req, res) {
     SELECT COALESCE(SUM(status IN ('unpaid','overdue')), 0) AS unpaid_count,
            COALESCE(SUM(CASE WHEN status IN ('unpaid','overdue') THEN amount END), 0) AS unpaid_amount,
            COALESCE(SUM(status = 'overdue'), 0) AS overdue_count,
+           COALESCE(SUM(status = 'pending'), 0) AS pending_count,
+           COALESCE(SUM(CASE WHEN status = 'pending' THEN amount END), 0) AS pending_amount,
            COALESCE(SUM(CASE WHEN status = 'paid'
                  AND DATE_FORMAT(paid_date, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')
                  THEN amount END), 0) AS collected_this_month

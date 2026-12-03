@@ -48,6 +48,7 @@ app.use('/api/users', require('./routes/users'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/reports', require('./routes/reports'));
 app.use('/api/logs', require('./routes/logs'));
+app.use('/api/settings', require('./routes/settings'));
 
 // ---- Errors (must come last) ----
 app.use(notFound);

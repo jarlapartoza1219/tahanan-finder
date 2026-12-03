@@ -59,7 +59,7 @@ export default function Contact() {
 
         <div className="relative mx-auto w-full max-w-4xl px-6 py-24 text-center">
           <p className="text-xs font-semibold tracking-widest text-brand-300 uppercase">We&apos;re Here to Help</p>
-          <h1 className="mt-2 text-4xl font-bold tracking-tight drop-shadow-sm sm:text-5xl">Contact us</h1>
+          <h1 className="mt-2 text-4xl font-bold tracking-tight drop-shadow-sm sm:text-5xl">Contact Us</h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-zinc-100/95 drop-shadow-xs sm:text-lg">
             Questions about a room, your application, or scheduling a visit? Reach out to our team anytime.
           </p>

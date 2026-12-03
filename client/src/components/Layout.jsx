@@ -18,7 +18,7 @@ import { SITE } from '../content/site'
 const NAV = [
   { to: '/', label: 'Home', end: true },
   { to: '/rooms', label: 'Browse rooms' },
-  { to: '/about', label: 'About us' },
+  { to: '/about', label: 'About Us' },
   { to: '/contact', label: 'Contact' },
 ]
 

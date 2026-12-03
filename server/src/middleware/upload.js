@@ -5,6 +5,7 @@ const multer = require('multer');
 const AppError = require('../utils/AppError');
 
 const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true }); // a fresh copy of the project works without creating this folder by hand
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
 const upload = multer({

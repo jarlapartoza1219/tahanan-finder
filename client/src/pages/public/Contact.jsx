@@ -47,7 +47,7 @@ export default function Contact() {
   return (
     <div className="space-y-16">
       {/* Edge-to-Edge Low-Exposure Hero using bldg.jpg */}
-      <section className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] flex min-h-[60vh] w-screen items-center justify-center overflow-hidden bg-[#141312] text-white shadow-lg sm:min-h-[65vh]">
+     <section className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] -mt-8 flex min-h-[50vh] w-screen items-center justify-center overflow-hidden bg-zinc-950 text-white shadow-lg sm:min-h-[55vh]">
         <img
           src={heroImage}
           alt=""
@@ -57,7 +57,7 @@ export default function Contact() {
         <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/65 to-transparent" />
 
-        <div className="relative mx-auto w-full max-w-4xl px-6 py-20 text-center sm:py-24">
+        <div className="relative mx-auto w-full max-w-4xl px-6 py-24 text-center">
           <p className="text-xs font-semibold tracking-widest text-brand-300 uppercase">We&apos;re Here to Help</p>
           <h1 className="mt-2 text-4xl font-bold tracking-tight drop-shadow-sm sm:text-5xl">Contact us</h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-zinc-100/95 drop-shadow-xs sm:text-lg">
@@ -65,7 +65,6 @@ export default function Contact() {
           </p>
         </div>
       </section>
-
       {/* Contact Info Cards + Get in Touch Form */}
       <section className="grid gap-8 lg:grid-cols-12 lg:items-start">
         {/* Left: Direct Contact Details */}

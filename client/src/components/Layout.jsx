@@ -82,7 +82,7 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-     <header
+      <header
         className={`top-0 right-0 left-0 z-30 transition-all duration-300 ${
           hasFullHero ? 'fixed' : 'sticky'
         } ${
@@ -112,19 +112,8 @@ export default function Layout() {
             ))}
           </nav>
 
-          {/* Top Right: Browse Rooms Button + Burger Menu */}
-          <div className="flex items-center gap-3">
-            <Link
-              to="/rooms"
-              className={`hidden rounded-md border px-3.5 py-1.5 text-xs font-medium tracking-wide transition sm:inline-flex ${
-                isTransparent
-                  ? 'border-white/70 text-white hover:bg-white hover:text-[#141312]'
-                  : 'border-[#141312] text-[#141312] hover:bg-[#141312] hover:text-white'
-              }`}
-            >
-              Browse rooms
-            </Link>
-
+          {/* Top Right: Burger Menu */}
+          <div className="flex items-center">
             <button
               type="button"
               onClick={() => setOpenAt(here)}

@@ -16,6 +16,8 @@ if (process.env.JWT_SECRET.length < 32) {
   process.exit(1);
 }
 
+const useSsl = process.env.DB_SSL === 'true' || process.env.NODE_ENV === 'production';
+
 module.exports = {
   port: Number(process.env.PORT) || 5000,
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -27,6 +29,12 @@ module.exports = {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+    ...(useSsl && {
+      ssl: {
+        minVersion: 'TLSv1.2',
+        rejectUnauthorized: true,
+      },
+    }),
   },
   jwt: {
     secret: process.env.JWT_SECRET,

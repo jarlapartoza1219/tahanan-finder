@@ -37,12 +37,13 @@ async function register(req, res) {
   }
 
   const user = { id: result.insertId, full_name, email, phone, role: 'user', user_type };
-  res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
+  const token = signToken(user);
+  res.cookie(COOKIE_NAME, token, cookieOptions());
   await logActivity(req, {
     action: 'register', entity: 'user', entityId: user.id,
     description: `${full_name} created an account (${user_type})`,
   }, user);
-  res.status(201).json({ success: true, user: publicUser(user) });
+  res.status(201).json({ success: true, token, user: publicUser(user) });
 }
 
 async function login(req, res) {
@@ -67,11 +68,12 @@ async function login(req, res) {
     throw new AppError('Invalid email or password.', 401);
   }
 
-  res.cookie(COOKIE_NAME, signToken(user), cookieOptions());
+  const token = signToken(user);
+  res.cookie(COOKIE_NAME, token, cookieOptions());
   await logActivity(req, {
     action: 'login', entity: 'user', entityId: user.id, description: `${user.full_name} logged in`,
   }, user);
-  res.json({ success: true, user: publicUser(user) });
+  res.json({ success: true, token, user: publicUser(user) });
 }
 
 async function logout(req, res) {

@@ -1,12 +1,35 @@
 import axios from 'axios'
 
+const TOKEN_STORAGE_KEY = 'tahanan_auth_token'
+
 const apiBase = import.meta.env.VITE_API_URL
   ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api`
   : '/api'
 
 // All requests go to /api locally (via Vite proxy) or VITE_API_URL/api in production.
-// withCredentials sends the httpOnly login cookie.
+// withCredentials sends the httpOnly login cookie, and the interceptor attaches
+// a Bearer token when stored as a fallback for cross-site cookie restrictions.
 const api = axios.create({ baseURL: apiBase, withCredentials: true })
+
+export function setAuthToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token)
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY)
+  }
+}
+
+export function getAuthToken() {
+  return localStorage.getItem(TOKEN_STORAGE_KEY)
+}
+
+api.interceptors.request.use((config) => {
+  const token = getAuthToken()
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
 
 // One readable message from any failed request
 export function getError(err) {

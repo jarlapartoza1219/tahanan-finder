@@ -6,7 +6,13 @@ const { COOKIE_NAME } = require('../utils/token');
 
 // Requires a valid login. Sets req.user.
 async function authenticate(req, res, next) {
-  const token = req.cookies?.[COOKIE_NAME];
+  const authHeader = req.headers.authorization;
+  const bearerToken =
+    authHeader && authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : null;
+
+  const token = req.cookies?.[COOKIE_NAME] || bearerToken;
   if (!token) throw new AppError('Please log in to continue.', 401);
 
   let payload;

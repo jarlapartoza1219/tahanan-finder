@@ -1,8 +1,12 @@
 import axios from 'axios'
 
-// All requests go to /api (Vite proxies it to the Express server).
+const apiBase = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api`
+  : '/api'
+
+// All requests go to /api locally (via Vite proxy) or VITE_API_URL/api in production.
 // withCredentials sends the httpOnly login cookie.
-const api = axios.create({ baseURL: '/api', withCredentials: true })
+const api = axios.create({ baseURL: apiBase, withCredentials: true })
 
 // One readable message from any failed request
 export function getError(err) {

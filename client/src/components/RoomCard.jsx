@@ -3,15 +3,29 @@ import { ImageOff, MapPin, Users } from 'lucide-react'
 import StatusBadge from './StatusBadge'
 import { bedsText, peso, roomType } from '../utils/format'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_BACKEND_URL ||
+  'https://tahananfinder.onrender.com'
+).replace(/\/+$/, '')
+
+function resolveImageUrl(imagePath) {
+  if (!imagePath) return ''
+  if (/^https?:\/\//i.test(imagePath)) return imagePath
+  return `${API_BASE_URL}${imagePath.startsWith('/') ? '' : '/'}${imagePath}`
+}
+
 export default function RoomCard({ room }) {
+  const imageSrc = resolveImageUrl(room.image)
+
   return (
     <Link
       to={`/rooms/${room.id}`}
       className="card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md"
     >
       <div className="flex h-44 items-center justify-center bg-zinc-100">
-        {room.image ? (
-          <img src={room.image} alt={room.title} className="h-full w-full object-cover" />
+        {imageSrc ? (
+          <img src={imageSrc} alt={room.title} className="h-full w-full object-cover" />
         ) : (
           <ImageOff className="h-8 w-8 text-zinc-300" />
         )}

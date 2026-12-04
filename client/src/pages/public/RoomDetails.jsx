@@ -6,6 +6,18 @@ import { useAuth } from '../../context/useAuth'
 import { useFetch } from '../../hooks/useFetch'
 import { bedsText, peso, roomType, roomTypeLong } from '../../utils/format'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_BACKEND_URL ||
+  'https://tahananfinder.onrender.com'
+).replace(/\/+$/, '')
+
+function resolveImageUrl(imagePath) {
+  if (!imagePath) return ''
+  if (/^https?:\/\//i.test(imagePath)) return imagePath
+  return `${API_BASE_URL}${imagePath.startsWith('/') ? '' : '/'}${imagePath}`
+}
+
 export default function RoomDetails() {
   const { id } = useParams()
   const { user } = useAuth()
@@ -37,7 +49,7 @@ export default function RoomDetails() {
         <div className="space-y-3 lg:col-span-3">
           <div className="flex h-80 items-center justify-center overflow-hidden rounded-xl bg-zinc-100">
             {current ? (
-              <img src={current.image_path} alt={room.title} className="h-full w-full object-cover" />
+              <img src={resolveImageUrl(current.image_path)} alt={room.title} className="h-full w-full object-cover" />
             ) : (
               <ImageOff className="h-10 w-10 text-zinc-300" />
             )}
@@ -52,7 +64,7 @@ export default function RoomDetails() {
                     img.id === current.id ? 'border-brand-600' : 'border-transparent'
                   }`}
                 >
-                  <img src={img.image_path} alt="" className="h-full w-full object-cover" />
+                  <img src={resolveImageUrl(img.image_path)} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>

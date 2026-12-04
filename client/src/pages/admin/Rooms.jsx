@@ -16,6 +16,18 @@ import { useFetch } from '../../hooks/useFetch'
 import { useListQuery } from '../../hooks/useListQuery'
 import { ROOM_TYPES, peso, roomType } from '../../utils/format'
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_BACKEND_URL ||
+  'https://tahananfinder.onrender.com'
+).replace(/\/+$/, '')
+
+function resolveImageUrl(imagePath) {
+  if (!imagePath) return ''
+  if (/^https?:\/\//i.test(imagePath)) return imagePath
+  return `${API_BASE_URL}${imagePath.startsWith('/') ? '' : '/'}${imagePath}`
+}
+
 function RoomFormModal({ room, onClose, onSaved }) {
   const editing = Boolean(room)
   const [form, setForm] = useState({
@@ -140,7 +152,7 @@ function RoomImagesModal({ room, onClose, onChanged }) {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {images.map((img) => (
               <div key={img.id} className="overflow-hidden rounded-lg border border-zinc-200">
-                <img src={img.image_path} alt="" className="h-28 w-full object-cover" />
+                <img src={resolveImageUrl(img.image_path)} alt="" className="h-28 w-full object-cover" />
                 <div className="flex items-center justify-between p-2">
                   {img.is_primary ? (
                     <span className="flex items-center gap-1 text-xs font-medium text-brand-700"><Star className="h-3 w-3" /> Main photo</span>
@@ -178,9 +190,12 @@ export default function Rooms() {
   const columns = [
     {
       header: 'Photo',
-      cell: (r) => r.image
-        ? <img src={r.image} alt="" className="h-10 w-14 rounded object-cover" />
-        : <div className="flex h-10 w-14 items-center justify-center rounded bg-zinc-100"><ImageOff className="h-4 w-4 text-zinc-300" /></div>,
+      cell: (r) => {
+        const src = resolveImageUrl(r.image)
+        return src
+          ? <img src={src} alt="" className="h-10 w-14 rounded object-cover" />
+          : <div className="flex h-10 w-14 items-center justify-center rounded bg-zinc-100"><ImageOff className="h-4 w-4 text-zinc-300" /></div>
+      },
     },
     { header: 'Room', cell: (r) => <><p className="font-medium">{r.title}</p><p className="text-xs text-zinc-500">{r.location}</p></> },
     { header: 'Type', cell: (r) => roomType(r.capacity) },

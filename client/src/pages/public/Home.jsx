@@ -184,14 +184,13 @@ export default function Home() {
 
         {loading && <p className="text-sm text-zinc-500">Loading rooms…</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
-        {data && data.data.length === 0 && (
+        {Array.isArray(data?.data) && data.data.length === 0 && (
           <p className="text-sm text-zinc-500">No vacant rooms right now.</p>
         )}
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {data?.data.map((room) => (
-            <RoomCard key={room.id} room={room} />
-          ))}
+          {Array.isArray(data?.data) &&
+            data.data.map((room) => <RoomCard key={room.id} room={room} />)}
         </div>
       </section>
     </div>
